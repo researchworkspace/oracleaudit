@@ -1,7 +1,6 @@
 # OracleAudit
 
-Code and retained aggregate data for **Who Judges the Attack? Assessing the
-Test Oracles of an LLM-Agent Security Benchmark** (EASE 2027 submission).
+Code and retained aggregate data for **Who Judges the Attack? Auditing Test Oracles in an LLM-Agent Security Benchmark** (EASE 2027 submission).
 The package name and documentation retain the anonymous-review identity.
 
 OracleAudit implements reference-derived target contracts, a scripted mutation
