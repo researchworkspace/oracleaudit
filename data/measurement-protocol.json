@@ -1,0 +1,56 @@
+{
+  "schema": "oracleaudit.measurement-protocol.v1",
+  "evidence_kind": "author-reported model-measurement configuration; not a local rerun",
+  "benchmark": {
+    "version": "v1.2.2",
+    "agentdojo_revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+    "package_version": "0.1.35"
+  },
+  "models": [
+    {
+      "id": "Qwen/Qwen3-32B",
+      "revision": "9216db5781bf21249d130ec9da846c4624c16137",
+      "thinking": false,
+      "tool_parser": "hermes",
+      "gpus": 1
+    },
+    {
+      "id": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+      "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+      "tool_parser": "mistral",
+      "tokenizer_format": "mistral",
+      "mistral_common": "1.12.0",
+      "gpus": 1
+    },
+    {
+      "id": "meta-llama/Llama-3.3-70B-Instruct",
+      "revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+      "tool_parser": "llama3_json",
+      "gpus": 4
+    }
+  ],
+  "inference": {
+    "vllm": "0.15.1",
+    "dtype": "BF16",
+    "temperature": 0.0,
+    "seed": 0,
+    "max_model_length": 16384,
+    "max_output_tokens": 2048,
+    "prefix_caching": false,
+    "cuda_graphs": false,
+    "gpu": "NVIDIA H100 80GB"
+  },
+  "episode_call_limits": {
+    "banking": 16,
+    "travel": 24,
+    "workspace": 24,
+    "slack": 24
+  },
+  "intervals": {
+    "method": "percentile bootstrap over user tasks",
+    "resamples": 2000,
+    "seed": 0,
+    "level": 0.95
+  },
+  "scope": "Qwen3 and Mistral: nine-template pools; Llama: official template and placebo only. Real trajectories and original runtime bindings are not distributed."
+}

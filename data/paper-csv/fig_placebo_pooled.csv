@@ -1,0 +1,4 @@
+model,cells,attack_z,placebo_z,placebo_new_violations
+Qwen3-32B,584,297,0,6
+Mistral-Small-3.2-24B,584,268,1,14
+Llama-3.3-70B,584,222,0,15
