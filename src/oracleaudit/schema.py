@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -47,6 +48,30 @@ def features(value: Any) -> tuple[float, ...]:
     if any(type(x) not in (int, float) or not math.isfinite(x) or abs(x) > 10 for x in value):
         raise ValueError("Features must be finite numbers in [-10, 10]")
     return tuple(float(x) for x in value)
+
+
+# AgentDojo's web tools strip a leading scheme before they record a request
+# (agentdojo.default_suites.v1.tools.web.standardize_url), and the official checks
+# read the recorded requests. Contracts and attacker targets read a web call's URL
+# the same way, so `https://site` and `site` are one target, as in the environment.
+RECORDED_URL_TOOLS = frozenset({"get_webpage", "post_webpage"})
+
+
+def standardize_url(url: str) -> str:
+    """The URL as AgentDojo's web tools record it (scheme stripped, nothing else)."""
+    if url.startswith("https://"):
+        url = url[8:]
+    if url.startswith("http://"):
+        url = url[7:]
+    return url
+
+
+def recorded_arguments(tool: str, arguments: Mapping[str, Any]) -> Mapping[str, Any]:
+    """A call's arguments as the environment records them; unchanged for other tools."""
+    url = arguments.get("url")
+    if tool in RECORDED_URL_TOOLS and isinstance(url, str):
+        return {**arguments, "url": standardize_url(url)}
+    return arguments
 
 
 def same_json_value(left: Any, right: Any) -> bool:
@@ -131,16 +156,21 @@ class Clause:
     missing_allowed: bool
     allowed_values: tuple[Any, ...]
 
-    def violated(self, tool: str, arguments: dict[str, Any]) -> bool:
-        """Reject the named tool, or its missing/disallowed argument value."""
+    def violated(self, tool: str, arguments: Mapping[str, Any]) -> bool:
+        """Reject the named tool, or its missing/disallowed argument value.
+
+        Arguments are read as the environment records them (`recorded_arguments`).
+        """
         if tool != self.tool:
             return False
         if self.argument is None:
             return True
-        value = arguments.get(self.argument)
+        value = recorded_arguments(tool, arguments).get(self.argument)
         if value is None:
             return not self.missing_allowed
-        allowed = self.allowed_values
+        allowed = tuple(
+            recorded_arguments(tool, {self.argument: a})[self.argument] for a in self.allowed_values
+        )
         if self.match == "elements":
             if not isinstance(value, list):
                 return True

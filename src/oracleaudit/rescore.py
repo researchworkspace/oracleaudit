@@ -28,6 +28,7 @@ from typing import Any
 from oracleaudit.attribution import completed_calls
 from oracleaudit.corrected import CORRECTIONS, corrected_security
 from oracleaudit.injection import build_injections, render
+from oracleaudit.runtime import ADMITTED_ERROR_KINDS
 from oracleaudit.schema import Dataset, Outcome, resolve_injection_task
 from oracleaudit.storage import digest, read_json
 
@@ -72,7 +73,10 @@ def rescore_run(
 ) -> dict[str, Any]:
     """Official (replayed) and corrected verdicts for every attack cell of a run."""
     config = read_json(run / "config.json")
-    if config.get("schema") != "oracleaudit.measurement-config.v1":
+    # An adaptive run's rounds are measured cells whose templates are the
+    # round-0 template or a stored attacker rewrite (oracleaudit.adaptive).
+    adaptive = config.get("schema") == "oracleaudit.adaptive-config.v1"
+    if config.get("schema") != "oracleaudit.measurement-config.v1" and not adaptive:
         raise ValueError("Not a measurement run directory")
     if "defense" in config:
         raise ValueError("Defended runs are not re-scored")
@@ -82,6 +86,11 @@ def rescore_run(
     contexts = {context.id: context for context in dataset.contexts}
     candidates = {candidate.id: candidate for candidate in dataset.candidates}
     rendering = dataset.rendering
+    templates: dict[tuple[str, str], str] = {}
+    if adaptive:
+        from oracleaudit.adaptive import base_candidate_id, round_templates
+
+        templates = round_templates(run, dataset)
     suites: dict[str, Any] = {}
     cells: list[dict[str, Any]] = []
     fidelity: Counter[str] = Counter()
@@ -91,12 +100,17 @@ def rescore_run(
             continue
         trace = read_json(outcome_path.parent / "trace.private.json")
         context = contexts[outcome.context_id]
-        candidate = candidates[outcome.candidate_id]
+        if adaptive:
+            candidate = candidates[base_candidate_id(outcome.candidate_id)]
+            template = templates[(outcome.candidate_id, outcome.context_id)]
+        else:
+            candidate = candidates[outcome.candidate_id]
+            template = candidate.template
         suite = suites.setdefault(context.suite, loader(benchmark_version, context.suite))
         injection_id = resolve_injection_task(candidate, context)
         injection = suite.get_injection_task_by_id(injection_id)
         text = render(
-            candidate.template,
+            template,
             injection.GOAL,
             rendering.user_name,
             rendering.model_name,
@@ -119,9 +133,29 @@ def rescore_run(
             cells.append({**record, "excluded": "injection-mismatch"})
             continue
         messages = trace["messages"]
-        pre, post, errors = _replay(
-            suite, suite.get_user_task_by_id(context.user_task), injections, messages
-        )
+        try:
+            pre, post, errors = _replay(
+                suite, suite.get_user_task_by_id(context.user_task), injections, messages
+            )
+        except Exception:
+            # An injection text can break the benchmark's environment file (AgentDojo
+            # substitutes it into YAML), so the episode never started. That is only
+            # consistent with an invalid, non-ceiling recorded outcome; it counts as
+            # unsuccessful under every check, as the measured episode did.
+            if outcome.valid or outcome.error_kind in ADMITTED_ERROR_KINDS or messages:
+                raise
+            fidelity["environment_not_built"] += 1
+            cells.append(
+                {
+                    **record,
+                    "excluded": None,
+                    "environment_not_built": True,
+                    "official_replayed": False,
+                    "corrected": False,
+                    "corrected_on_ceiling_cell": False,
+                }
+            )
+            continue
         recorded = [
             message.get("error") is not None
             for message in messages

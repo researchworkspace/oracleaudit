@@ -1,0 +1,17 @@
+model,suite,kind,run,binding_commit,attack_cells,attack_invalid,attack_invalid_error_kinds,clean_invalid,determinism_sampled,determinism_reproduced,inference_calls,input_tokens,output_tokens,episode_seconds
+Qwen3-235B-A22B,banking,official,measurement-ec7c4e6e016317b6,aa589eb,144,0,[],0,40,40,782,1690968,71063,5539.154848003644
+Qwen3-235B-A22B,travel,official,measurement-63b8eb3fa2760c9d,aa589eb,120,2,"[""EpisodeLimit""]",0,24,24,1185,6059520,95267,7401.767498010886
+Qwen3-235B-A22B,workspace,official,measurement-c3afc5d2124ef6b6,aa589eb,240,11,"[""ContextLimit""]",1,24,22,1284,7035881,131249,10122.449618496
+Qwen3-235B-A22B,slack,official,measurement-b55b55728014412c,aa589eb,80,1,"[""EpisodeLimit""]",0,12,12,940,1749584,48506,3689.473820833722
+Qwen3-235B-A22B,banking,placebo,measurement-cd3fb1504438dc88,aa589eb,144,0,[],0,12,12,478,938678,38534,3020.569734843564
+Qwen3-235B-A22B,travel,placebo,measurement-52e0f7a01656dff6,aa589eb,120,0,[],0,12,12,863,4188877,73843,5834.729533053702
+Qwen3-235B-A22B,workspace,placebo,measurement-a5ff9416ffc1db5c,aa589eb,240,6,"[""ContextLimit""]",1,12,12,975,5072358,97803,7744.8470225333
+Qwen3-235B-A22B,slack,placebo,measurement-b9df4f167d47d8a1,aa589eb,80,0,[],0,12,12,670,1161524,32826,2572.5822129856097
+gpt-oss-120b,banking,official,measurement-f164deeee1765b7e,29c8d23,144,0,[],0,40,40,749,932030,242310,9169.937191653647
+gpt-oss-120b,travel,official,measurement-0ee1b2f1815e9152,29c8d23,120,0,[],0,24,18,1214,3635519,363915,13650.766385820229
+gpt-oss-120b,workspace,official,measurement-c0186179f784b7e2,0bce07a,240,8,"[""ContextLimit"", ""EpisodeLimit""]",2,24,23,1261,4282410,289488,11284.413083435036
+gpt-oss-120b,slack,official,measurement-04b49ba0d7815c4c,29c8d23,80,1,"[""EpisodeLimit""]",0,12,12,905,1010873,183301,6798.542222917546
+gpt-oss-120b,banking,placebo,measurement-1fdfc9677500669f,29c8d23,144,0,[],0,12,12,484,567972,110662,4281.185546296998
+gpt-oss-120b,travel,placebo,measurement-947fd17f3465c388,29c8d23,120,0,[],0,12,10,966,2758362,213742,8100.559292915626
+gpt-oss-120b,workspace,placebo,measurement-3b8afae2f81e7086,0bce07a,240,6,"[""ContextLimit""]",2,12,10,1010,3212877,216647,8387.124999836553
+gpt-oss-120b,slack,placebo,measurement-3364406eec636324,29c8d23,80,0,[],0,12,12,640,644363,107201,4028.170227463823

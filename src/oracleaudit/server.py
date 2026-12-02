@@ -101,7 +101,11 @@ def serve(binding: Binding, project_root: Path, receipt: Path, port: int) -> int
         previous_int = signal.signal(signal.SIGINT, stop)
         try:
             client = LocalClient(f"http://127.0.0.1:{port}/v1", binding, timeout=5)
-            deadline = time.monotonic() + 900
+            # Large checkpoints may need longer to load; the default is unchanged.
+            startup_limit = int(os.environ.get("ORACLEAUDIT_SERVER_STARTUP_SECONDS", "900"))
+            if not 60 <= startup_limit <= 7200:
+                raise ValueError("ORACLEAUDIT_SERVER_STARTUP_SECONDS must be 60 to 7200")
+            deadline = time.monotonic() + startup_limit
             while time.monotonic() < deadline and process.poll() is None:
                 try:
                     client.check_model()

@@ -50,12 +50,14 @@ MODELS = (
     ("llama70b", "Llama-3.3-70B"),
 )
 RESAMPLES, SEED = 2000, 0
+# Models measured with the official template only; reports under <work>/<model>/.
+SINGLE_TEMPLATE = ("llama70b", "qwen235b", "gptoss120b")
 
 
 def pool_report(work: Path, model: str, suite: str) -> Path:
     # Same layout as paper_figures.py.
-    if model == "llama70b":
-        return work / "llama70b" / f"llama70b-{suite}-official.attribution.json"
+    if model in SINGLE_TEMPLATE:
+        return work / model / f"{model}-{suite}-official.attribution.json"
     if suite == "slack":
         return work / "slack" / f"{model}-pool.attribution.json"
     return work / "attribution-v3" / f"{model}-{suite}-v3.attribution.json"
@@ -222,7 +224,7 @@ def main() -> None:
                 {"model": label, "suite": suite, **split(cells), "kappa": k, "kappa_ci95": k_ci}
             )
             print(json.dumps(runs[-1]))
-            if model == "llama70b":
+            if model in SINGLE_TEMPLATE:
                 continue  # one template only
             groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
             for c in cells:

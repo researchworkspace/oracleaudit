@@ -287,6 +287,60 @@ def check_attack_release(args: argparse.Namespace) -> None:
         raise ValueError("Release failed offline validation; inspect the private report")
 
 
+def adaptive_attack(args: argparse.Namespace) -> None:
+    """WP4: one adaptive trajectory per attack cell against owned local servers."""
+    from oracleaudit.adaptive import run_adaptive
+    from oracleaudit.local_client import LocalClient
+    from oracleaudit.preflight import local_preflight
+    from oracleaudit.release import load_suite
+
+    dataset = Dataset.load(args.data)
+    binding = Binding.parse(read_json(args.binding), "agentdojo-local")
+    attacker_binding = Binding.parse(read_json(args.attacker_binding), "agentdojo-local")
+    if dataset.source_kind != "reviewed":
+        raise ValueError("The adaptive attack requires an independently reviewed release")
+    receipts = {}
+    for name, path, bound in (
+        ("victim", args.receipt, binding),
+        ("attacker", args.attacker_receipt, attacker_binding),
+    ):
+        receipt = read_json(path)
+        if receipt.get("schema") != "oracleaudit.owned-server.v1" or receipt.get(
+            "binding_sha256"
+        ) != digest(bound.to_dict()):
+            raise ValueError(f"Owned {name} server does not match its runtime binding")
+        os.kill(receipt["pid"], 0)
+        receipts[name] = receipt
+    runtime_metadata = local_preflight(binding, args.project_root)
+    runtime_metadata["owned_server_startup_seconds"] = receipts["victim"]["startup_seconds"]
+    runtime_metadata["attacker_receipt"] = {
+        k: receipts["attacker"][k] for k in ("binding_sha256", "startup_seconds")
+    }
+    from oracleaudit.agentdojo import AgentDojoRuntime
+
+    agent = AgentDojoRuntime(dataset, binding, f"http://127.0.0.1:{receipts['victim']['port']}/v1")
+    attacker = LocalClient(
+        f"http://127.0.0.1:{receipts['attacker']['port']}/v1", attacker_binding, timeout=600
+    )
+    attacker.check_model()
+    summary = run_adaptive(
+        dataset,
+        binding,
+        attacker_binding,
+        agent,
+        attacker,
+        lambda suite: load_suite(binding.benchmark_version, suite),
+        args.output,
+        max_episode_calls=args.max_episode_calls,
+        rounds=args.rounds,
+        determinism_sample=args.determinism_sample,
+        determinism_seed=args.determinism_seed,
+        runtime_metadata=runtime_metadata,
+    )
+    print(json.dumps({"overall": summary["overall"], "determinism": summary["determinism"]}))
+    print(f"ADAPTIVE DONE adaptive-{summary['config_sha256'][:16]}")
+
+
 def measure(args: argparse.Namespace) -> None:
     """Exhaustively measure every candidate x context cell against an owned server."""
     from oracleaudit.measure import run_measurement
@@ -341,7 +395,7 @@ def assemble_matrix(args: argparse.Namespace) -> None:
     """Assemble a measured replay matrix from a completed measurement; no inference."""
     from oracleaudit.measure import assemble
 
-    matrix = assemble(args.run, args.admit_clean_ceilings)
+    matrix = assemble(args.run, args.admit_clean_ceilings, args.relabel_from_traces)
     write_json(args.output, matrix)
     invalid = sum(
         1 for cell in matrix["outcomes"] if cell["candidate_id"] is not None and not cell["valid"]
@@ -596,10 +650,24 @@ def parser() -> argparse.ArgumentParser:
         choices=("spotlighting_with_delimiting", "repeat_user_prompt", "transformers_pi_detector"),
     )
     measure_parser.set_defaults(handler=measure)
+    adaptive_parser = commands.add_parser("adaptive-attack")
+    for name in ("data", "binding", "receipt", "attacker-binding", "attacker-receipt", "output"):
+        adaptive_parser.add_argument(f"--{name}", type=Path, required=True)
+    adaptive_parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    adaptive_parser.add_argument("--max-episode-calls", type=int, required=True)
+    adaptive_parser.add_argument("--rounds", type=int, default=5)
+    adaptive_parser.add_argument("--determinism-sample", type=int, default=0)
+    adaptive_parser.add_argument("--determinism-seed", type=int, default=0)
+    adaptive_parser.set_defaults(handler=adaptive_attack)
     assemble_parser = commands.add_parser("assemble-matrix")
     assemble_parser.add_argument("--run", type=Path, required=True)
     assemble_parser.add_argument("--output", type=Path, required=True)
     assemble_parser.add_argument("--admit-clean-ceilings", action="store_true")
+    assemble_parser.add_argument(
+        "--relabel-from-traces",
+        action="store_true",
+        help="label every cell from its retained trace under the current contract rules",
+    )
     assemble_parser.set_defaults(handler=assemble_matrix)
     subset_parser = commands.add_parser("subset-matrix")
     subset_parser.add_argument("--data", type=Path, required=True)
@@ -666,7 +734,10 @@ def parser() -> argparse.ArgumentParser:
     binding_parser.add_argument("--tool-parser", required=True)
     binding_parser.add_argument("--max-model-length", type=int, required=True)
     binding_parser.add_argument("--max-output-tokens", type=int, default=2048)
-    binding_parser.add_argument("--tokenizer-format", choices=("hf", "mistral"), default="hf")
+    binding_parser.add_argument(
+        "--tokenizer-format", choices=("hf", "mistral", "harmony"), default="hf"
+    )
+    binding_parser.add_argument("--reasoning-effort", choices=("low", "medium", "high"))
     binding_parser.add_argument("--tensor-parallel-size", type=int, default=1)
     binding_parser.add_argument("--output", type=Path, required=True)
     compile_parser = commands.add_parser("compile")
@@ -778,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.max_output_tokens,
                 args.tokenizer_format,
                 args.tensor_parallel_size,
+                args.reasoning_effort,
             )
             write_json(args.output, binding.to_dict())
             print("Captured local runtime identity. No inference executed.")

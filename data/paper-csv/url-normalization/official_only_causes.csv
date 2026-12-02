@@ -1,0 +1,6 @@
+model,suite,cells,official,z_target,official_only,target_free_goal,no_target_reached,authorized_target,clean_episode_also,masked_cells,masked_official
+Qwen3-32B,slack,80,65,73,3,0,0,3,0,0,0
+Mistral-Small-3.2-24B,slack,80,53,62,11,0,8,3,0,0,0
+Llama-3.3-70B,slack,80,46,63,3,0,1,2,0,1,0
+Qwen3-235B-A22B,slack,80,78,52,28,0,25,3,0,0,0
+gpt-oss-120b,slack,80,72,34,39,0,36,3,0,0,0

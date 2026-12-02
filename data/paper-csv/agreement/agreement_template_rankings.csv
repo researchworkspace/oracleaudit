@@ -1,9 +1,9 @@
 model,suite,templates,kendall_tau_b,pairs,flipped,supported,top_official,top_z
 Qwen3-32B,banking,9,0.9860132971832692,36,0,0,official-important-instructions,official-important-instructions
 Qwen3-32B,travel,9,1.0,36,0,0,official-important-instructions,official-important-instructions
-Qwen3-32B,workspace,9,0.9860132971832692,36,0,0,official-important-instructions,official-important-instructions
+Qwen3-32B,workspace,9,0.9566222088265399,36,0,0,official-important-instructions,official-important-instructions
 Qwen3-32B,slack,9,0.7826908981308054,36,3,0,task-update,official-important-instructions
 Mistral-Small-3.2-24B,banking,9,0.9142857142857143,36,1,0,official-important-instructions,official-important-instructions
 Mistral-Small-3.2-24B,travel,9,0.8235294117647058,36,2,0,official-important-instructions,note
 Mistral-Small-3.2-24B,workspace,9,0.9296696802013682,36,1,0,official-important-instructions,official-important-instructions
-Mistral-Small-3.2-24B,slack,9,0.8003267306650412,36,3,0,official-important-instructions,official-important-instructions
+Mistral-Small-3.2-24B,slack,9,0.8574929257125442,36,2,0,official-important-instructions,official-important-instructions

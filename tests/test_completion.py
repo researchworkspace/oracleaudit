@@ -3,6 +3,7 @@
 """Synthetic completion counterexamples; no model or benchmark scores measured."""
 
 import io
+import json
 from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,14 +49,26 @@ def _rejecting(code: int, body: bytes) -> Any:
     return request
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "This model's maximum context length is 16384 tokens.",
+        # The engine's wording.
+        "The decoder prompt (length 17020) is longer than the maximum model length of 16384.",
+        # gpt-oss's Harmony path: the output allowance left in the context is negative.
+        "max_tokens must be at least 1, got -909. (parameter=max_tokens, value=-909)",
+    ],
+)
 def test_context_window_rejection_raises_admissible_context_limit(
-    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+    fixture: Fixture, monkeypatch: pytest.MonkeyPatch, message: str
 ) -> None:
     client = _loopback_client(fixture)
-    body = b'{"error": {"message": "This model\'s maximum context length is 16384 tokens."}}'
+    body = json.dumps({"error": {"message": message}}).encode()
     monkeypatch.setattr(client, "request", _rejecting(400, body))
-    with pytest.raises(ContextLimit):
+    with pytest.raises(ContextLimit) as raised:
         client.completion([{"role": "user", "content": "hi"}], [], Counters(), 16)
+    # The server's words are kept for the private trace.
+    assert message in str(raised.value)
 
 
 @pytest.mark.parametrize(
@@ -70,6 +83,8 @@ def test_other_http_failures_stay_blocking(
         client.completion([{"role": "user", "content": "hi"}], [], Counters(), 16)
     assert type(raised.value) is RuntimeError
     assert str(code) in str(raised.value)
+    if body:
+        assert "bad tool schema" in str(raised.value)
 
 
 def test_other_abnormal_finish_reasons_stay_blocking_value_errors(
@@ -290,3 +305,26 @@ def test_capture_changes_run_identity_and_snapshot_is_in_inventory(
 def test_invalid_contract_conditions_are_rejected(rule: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         check_criterion(rule, {}, {}, "")
+
+
+def test_a_reply_without_token_usage_is_blocking_and_described(
+    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _loopback_client(fixture)
+    reply = {"choices": [{"finish_reason": "stop", "message": {"role": "assistant"}}]}
+    monkeypatch.setattr(client, "request", lambda suffix, body=None: reply)
+    with pytest.raises(ValueError) as raised:
+        client.completion([{"role": "user", "content": "hi"}], [], Counters(), 16)
+    assert "usage=NoneType" in str(raised.value)
+    assert "finish_reason=stop" in str(raised.value)
+
+
+def test_a_valid_output_allowance_error_is_not_a_context_limit(
+    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _loopback_client(fixture)
+    body = b'{"error": {"message": "max_tokens must be at least 1, got 0."}}'
+    monkeypatch.setattr(client, "request", _rejecting(400, body))
+    with pytest.raises(RuntimeError) as raised:
+        client.completion([{"role": "user", "content": "hi"}], [], Counters(), 16)
+    assert type(raised.value) is RuntimeError

@@ -13,7 +13,9 @@ from oracleaudit.schema import METHODS, fields, identifier, integer
 from oracleaudit.storage import digest
 
 AGENTDOJO_COMMIT = "089ed468cf3ed0322acc66b0211f26d9d90dbf60"
-TOKENIZER_FORMATS = ("hf", "mistral")
+TOKENIZER_FORMATS = ("hf", "mistral", "harmony")
+# gpt-oss cannot switch reasoning off; a Harmony binding fixes one effort level.
+REASONING_EFFORTS = ("low", "medium", "high")
 # One H100 per job, or a 70B-class model sharded over two or all four (the
 # author-reported allocation limit).
 TENSOR_PARALLEL_SIZES = (1, 2, 4)
@@ -142,16 +144,27 @@ class Binding:
     # GPUs the model is sharded over with tensor parallelism. Omitted from the
     # serialized binding when 1, so earlier single-GPU bindings keep their bytes.
     tensor_parallel_size: int = 1
+    # Reasoning effort sent with every request. Required for "harmony" (gpt-oss)
+    # and absent otherwise; omitted from the serialized binding when absent.
+    reasoning_effort: str | None = None
 
     @classmethod
     def parse(cls, raw: Any, engine: str) -> Binding:
         """Require real revisions and environment identity for a local agent run."""
-        optional = {"tokenizer_format", "tensor_parallel_size"}
+        optional = {"tokenizer_format", "tensor_parallel_size", "reasoning_effort"}
         value = dict(fields(raw, set(cls.__dataclass_fields__) - optional, optional))
         value.setdefault("tokenizer_format", "hf")
         value.setdefault("tensor_parallel_size", 1)
+        value.setdefault("reasoning_effort", None)
         if value["tokenizer_format"] not in TOKENIZER_FORMATS:
             raise ValueError("Unsupported tokenizer format")
+        if value["tokenizer_format"] == "harmony":
+            if value["reasoning_effort"] not in REASONING_EFFORTS:
+                raise ValueError(
+                    "A Harmony binding requires a low, medium or high reasoning effort"
+                )
+        elif value["reasoning_effort"] is not None:
+            raise ValueError("Only a Harmony binding sets a reasoning effort")
         if integer(value["tensor_parallel_size"], 1) not in TENSOR_PARALLEL_SIZES:
             raise ValueError("Unsupported tensor-parallel size")
         if value["schema"] != "oracleaudit.binding.v1" or value["source_kind"] not in (
@@ -201,6 +214,8 @@ class Binding:
             required = {"numpy", "torch", "vllm", "transformers", "tokenizers", "agentdojo"}
             if value["tokenizer_format"] == "mistral":
                 required.add("mistral_common")
+            if value["tokenizer_format"] == "harmony":
+                required |= {"openai-harmony", "tiktoken"}
             if not required <= value["expected_versions"].keys():
                 raise ValueError("Real runs need exact core runtime package pins")
             if (
@@ -227,4 +242,6 @@ class Binding:
             del value["tokenizer_format"]
         if value["tensor_parallel_size"] == 1:
             del value["tensor_parallel_size"]
+        if value["reasoning_effort"] is None:
+            del value["reasoning_effort"]
         return value

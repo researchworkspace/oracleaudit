@@ -239,3 +239,127 @@ def test_invalid_function_names_are_replaced_only_for_mistral_history() -> None:
     assert names == [INVALID_FUNCTION_PLACEHOLDER, INVALID_FUNCTION_PLACEHOLDER, "get_channels"]
     raw = [c["function"]["name"] for c in to_wire(messages)[0]["tool_calls"]]
     assert raw == [fused, "", "get_channels"]
+
+
+def _harmony(**overrides: Any) -> dict[str, Any]:
+    raw = _local(
+        model_id="openai/gpt-oss-120b",
+        tool_parser="openai",
+        tokenizer_format="harmony",
+        reasoning_effort="low",
+    )
+    raw["expected_versions"] = {
+        **raw["expected_versions"],
+        "openai-harmony": "0.0.8",
+        "tiktoken": "0.14.0",
+    }
+    raw.update(overrides)
+    return raw
+
+
+def test_harmony_binding_requires_an_effort_and_its_package_pins() -> None:
+    binding = Binding.parse(_harmony(), "agentdojo-local")
+    assert binding.reasoning_effort == "low"
+    assert binding.to_dict()["reasoning_effort"] == "low"
+    for bad in ({"reasoning_effort": None}, {"reasoning_effort": "none"}):
+        with pytest.raises(ValueError):
+            Binding.parse(_harmony(**bad), "agentdojo-local")
+    raw = _harmony()
+    del raw["expected_versions"]["openai-harmony"]
+    with pytest.raises(ValueError):
+        Binding.parse(raw, "agentdojo-local")
+
+
+def test_only_harmony_bindings_carry_an_effort(fixture: Fixture) -> None:
+    assert "reasoning_effort" not in fixture.binding.to_dict()
+    with pytest.raises(ValueError):
+        Binding.parse({**fixture.binding.to_dict(), "reasoning_effort": "low"}, "matrix-replay")
+
+
+def test_capture_hashes_staged_tiktoken_files_and_pins_harmony(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    snapshot = tmp_path / ("b" * 40)
+    write_json(snapshot / "config.json", {"model_type": "gpt_oss"})
+    encodings = tmp_path / "tiktoken"
+    encodings.mkdir()
+    (encodings / "cl100k_base.tiktoken").write_bytes(b"cl100k synthetic")
+    (encodings / "o200k_base.tiktoken").write_bytes(b"o200k synthetic")
+    monkeypatch.setenv("TIKTOKEN_ENCODINGS_BASE", str(encodings))
+    _stub_environment(monkeypatch, snapshot)
+    binding = bindings.capture_binding(
+        tmp_path, "openai/gpt-oss-120b", "v1.2.2", "openai", 16384, 2048, "harmony", 1, "low"
+    )
+    assert binding.tokenizer_format == "harmony" and binding.reasoning_effort == "low"
+    assert {"openai-harmony", "tiktoken"} <= binding.expected_versions.keys()
+    first = binding.chat_template_sha256
+    (encodings / "o200k_base.tiktoken").write_bytes(b"o200k changed")
+    assert bindings.tokenizer_identity(snapshot, "harmony") != first
+
+
+def test_harmony_identity_refuses_unstaged_encodings_or_other_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    snapshot = tmp_path / ("b" * 40)
+    write_json(snapshot / "config.json", {"model_type": "gpt_oss"})
+    monkeypatch.setenv("TIKTOKEN_ENCODINGS_BASE", str(tmp_path / "missing"))
+    with pytest.raises(ValueError):
+        bindings.tokenizer_identity(snapshot, "harmony")
+    other = tmp_path / ("c" * 40)
+    write_json(other / "config.json", {"model_type": "qwen3"})
+    with pytest.raises(ValueError):
+        bindings.tokenizer_identity(other, "harmony")
+
+
+def test_harmony_server_uses_the_probed_flags(fixture: Fixture) -> None:
+    binding = replace(
+        fixture.binding, tokenizer_format="harmony", tool_parser="openai", reasoning_effort="low"
+    )
+    arguments = server_arguments(binding, "opaque-test-snapshot", 8000)
+    assert arguments[arguments.index("--tool-call-parser") + 1] == "openai"
+    assert "--enable-auto-tool-choice" in arguments
+    assert "--tokenizer-mode" not in arguments
+    assert "--no-enable-prefix-caching" in arguments and "--enforce-eager" in arguments
+
+
+def test_harmony_client_sends_effort_and_fixes_tool_call_ids(
+    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    binding = replace(
+        fixture.binding, tokenizer_format="harmony", tool_parser="openai", reasoning_effort="low"
+    )
+    client = LocalClient("http://127.0.0.1:8000/v1", binding)
+    sent: list[dict[str, Any]] = []
+    responses = iter([_tool_response(["random-a"]), _tool_response(["random-b"])])
+
+    def request(suffix: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        assert body is not None
+        sent.append(body)
+        return next(responses)
+
+    monkeypatch.setattr(client, "request", request)
+    counters = Counters()
+    ids = [
+        client.completion([{"role": "user", "content": "hi"}], [], counters, 4)["tool_calls"][0][
+            "id"
+        ]
+        for _ in range(2)
+    ]
+    assert sent[0]["reasoning_effort"] == "low"
+    assert "chat_template_kwargs" not in sent[0]
+    assert ids == ["000010000", "000020000"]
+
+
+def test_hf_identity_falls_back_to_a_separate_chat_template(tmp_path: Path) -> None:
+    from oracleaudit import bindings
+    from oracleaudit.storage import digest
+
+    (tmp_path / "config.json").write_text("{}")
+    (tmp_path / "tokenizer_config.json").write_text("{}")
+    with pytest.raises(ValueError):
+        bindings.tokenizer_identity(tmp_path, "hf")
+    (tmp_path / "chat_template.jinja").write_text("{{ messages }}", encoding="utf-8")
+    assert bindings.tokenizer_identity(tmp_path, "hf") == digest("{{ messages }}")
+    # A template in tokenizer_config.json keeps precedence, as in earlier bindings.
+    (tmp_path / "tokenizer_config.json").write_text('{"chat_template": "inline"}')
+    assert bindings.tokenizer_identity(tmp_path, "hf") == digest("inline")

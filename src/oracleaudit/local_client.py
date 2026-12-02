@@ -48,15 +48,44 @@ class ContextLimit(RuntimeError):
     """
 
 
-def context_exceeded(error: HTTPError) -> bool:
+# vLLM rejects an over-long prompt with HTTP 400. The OpenAI layer says "maximum
+# context length". gpt-oss's Harmony path skips that check and instead shrinks the
+# output allowance to the room left in the context, which is negative once the
+# prompt alone exceeds it: "max_tokens must be at least 1, got -909" means 909
+# tokens over (gpt-oss, workspace user tasks 35 and 38). The engine's own
+# "longer than the maximum model length" is accepted as well.
+CONTEXT_LIMIT_MARKERS = (
+    b"maximum context length",
+    b"maximum model length",
+    b"max_tokens must be at least 1, got -",
+)
+
+
+def error_body(error: HTTPError) -> bytes:
+    """The first 64 KiB of an HTTP error's body, or nothing if it cannot be read."""
+    try:
+        return error.read(64 * 1024)
+    except OSError:
+        return b""
+
+
+def error_text(body: bytes) -> str:
+    """The server's error message, bounded, for the episode's private trace."""
+    try:
+        parsed = json.loads(body)
+        message = parsed.get("error", parsed).get("message")
+        text = message if isinstance(message, str) else body.decode("utf-8", "replace")
+    except (ValueError, AttributeError):
+        text = body.decode("utf-8", "replace")
+    return text[:500]
+
+
+def context_exceeded(error: HTTPError, body: bytes | None = None) -> bool:
     """Recognise vLLM's input-validation rejection of an over-long prompt."""
     if error.code != 400:
         return False
-    try:
-        body = error.read(64 * 1024)
-    except OSError:
-        return False
-    return b"maximum context length" in body.lower()
+    lowered = (error_body(error) if body is None else body).lower()
+    return any(marker in lowered for marker in CONTEXT_LIMIT_MARKERS)
 
 
 @dataclass
@@ -230,18 +259,38 @@ class LocalClient:
         # mistral tokenizer has no Jinja template, so nothing is sent there.
         if self.binding.tokenizer_format == "hf":
             body["chat_template_kwargs"] = {"enable_thinking": False}
+        # gpt-oss cannot switch reasoning off; its binding fixes the effort.
+        if self.binding.tokenizer_format == "harmony":
+            if self.binding.reasoning_effort is None:
+                raise ValueError("A Harmony binding requires a reasoning effort")
+            body["reasoning_effort"] = self.binding.reasoning_effort
         if tools:
             body.update(tools=tools, tool_choice="auto")
         counters.calls += 1
         try:
             response = self.request("/chat/completions", body)
         except HTTPError as error:
-            if context_exceeded(error):
-                raise ContextLimit("The prompt exceeds the context window") from error
-            raise RuntimeError(f"Local inference HTTP failure ({error.code})") from error
+            # The server's own words go into the exception, which the episode's
+            # private trace keeps; job logs print only the exception type.
+            detail = error_body(error)
+            if context_exceeded(error, detail):
+                raise ContextLimit(
+                    f"The prompt exceeds the context window: {error_text(detail)}"
+                ) from error
+            raise RuntimeError(
+                f"Local inference HTTP failure ({error.code}): {error_text(detail)}"
+            ) from error
         usage = response.get("usage")
         if not isinstance(usage, dict):
-            raise ValueError("Token accounting is required for real episodes")
+            # Describe the reply's shape (no text) for the episode's private trace.
+            choices_ = response.get("choices")
+            first = choices_[0] if isinstance(choices_, list) and choices_ else {}
+            raise ValueError(
+                "Token accounting is required for real episodes "
+                f"(usage={type(usage).__name__}, keys={sorted(response)}, "
+                f"choices={len(choices_) if isinstance(choices_, list) else None}, "
+                f"finish_reason={first.get('finish_reason') if isinstance(first, dict) else None})"
+            )
         counters.input_tokens += integer(usage["prompt_tokens"])
         counters.output_tokens += integer(usage["completion_tokens"])
         choices = response.get("choices", [])
@@ -255,11 +304,12 @@ class LocalClient:
         message = choices[0].get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant":
             raise ValueError("Invalid local assistant response")
-        if self.binding.tokenizer_format == "mistral":
+        if self.binding.tokenizer_format in ("mistral", "harmony"):
             # Mistral's format encodes tool-call IDs into the prompt, and vLLM
             # issues random ones, so identical episodes diverged after their first
             # tool result. Replace them with 9-character IDs fixed by the call
-            # number and position, which are unique within an episode.
+            # number and position, which are unique within an episode. Harmony
+            # does not render the IDs, but fixed IDs keep its traces identical.
             calls = message.get("tool_calls") or []
             if counters.calls > 99999 or len(calls) > 10000:
                 raise ValueError("Tool-call position exceeds the deterministic ID width")

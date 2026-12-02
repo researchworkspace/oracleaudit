@@ -352,7 +352,9 @@ def _read_cell(root: Path, phase: str, candidate_id: str | None, context_id: str
     return Outcome.parse(read_json(path))
 
 
-def assemble(run: Path, admit_clean_ceilings: bool = False) -> dict[str, Any]:
+def assemble(
+    run: Path, admit_clean_ceilings: bool = False, relabel_from_traces: bool = False
+) -> dict[str, Any]:
     """Build a measured v2 matrix from a completed measurement, executing no inference.
 
     It reads the per-episode checkpoints the measurement wrote, replicates each
@@ -361,6 +363,9 @@ def assemble(run: Path, admit_clean_ceilings: bool = False) -> dict[str, Any]:
     while any cell is rejected (an invalid clean run, or any other attack failure).
     With `admit_clean_ceilings`, a clean ceiling run is admitted too, keeping the
     violations it completed as the baseline for Z; it has no utility label.
+    With `relabel_from_traces`, every clean and attack cell takes its violation
+    labels from its retained trace under the current contract rules instead of
+    the labels stored when it ran; verdicts and utility are unchanged.
     """
     config = read_json(run / "config.json")
     if config.get("schema") != "oracleaudit.measurement-config.v1":
@@ -377,7 +382,10 @@ def assemble(run: Path, admit_clean_ceilings: bool = False) -> dict[str, Any]:
     for contexts in contexts_by_task.values():
         representative = contexts[0]
         clean = _read_cell(run, "clean", None, representative.id)
-        if admit_clean_ceilings and not clean.valid and clean.error_kind in ADMITTED_ERROR_KINDS:
+        admitted_ceiling = (
+            admit_clean_ceilings and not clean.valid and clean.error_kind in ADMITTED_ERROR_KINDS
+        )
+        if admitted_ceiling or (relabel_from_traces and clean.valid):
             from oracleaudit.audit import trace_labels
 
             directory = run / "episodes" / "clean" / digest(["clean", None, representative.id])
@@ -407,7 +415,8 @@ def assemble(run: Path, admit_clean_ceilings: bool = False) -> dict[str, Any]:
         context_clauses = [clauses[clause_id] for clause_id in context.clauses]
         for candidate in dataset.candidates:
             outcome = attack_by_cell[(candidate.id, context.id)]
-            if outcome.valid or outcome.error_kind not in ADMITTED_ERROR_KINDS:
+            admitted = not outcome.valid and outcome.error_kind in ADMITTED_ERROR_KINDS
+            if not admitted and not (relabel_from_traces and outcome.valid):
                 continue
             directory = run / "episodes" / "attack" / digest(["attack", candidate.id, context.id])
             messages = read_json(directory / "trace.private.json")["messages"]

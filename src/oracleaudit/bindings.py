@@ -19,11 +19,20 @@ def tokenizer_identity(model_path: Path, tokenizer_format: str) -> str:
 
     "hf" hashes the chat template in tokenizer_config.json. "mistral" hashes the
     exact bytes of tekken.json, which the pinned mistral_common renders with.
+    "harmony" (gpt-oss) hashes the two tiktoken encodings that the pinned
+    openai-harmony renders with, staged under TIKTOKEN_ENCODINGS_BASE because
+    the server runs offline.
     """
     if not (model_path / "config.json").is_file():
         raise ValueError("Cached checkpoint requires its config")
     if tokenizer_format == "hf":
         template = read_json(model_path / "tokenizer_config.json").get("chat_template")
+        # Newer checkpoints ship the template as chat_template.jinja, which the
+        # pinned transformers loads. Used only when tokenizer_config.json has
+        # none, so every earlier binding keeps its identity.
+        separate = model_path / "chat_template.jinja"
+        if template is None and separate.is_file():
+            template = separate.read_text(encoding="utf-8")
         if template is None:
             raise ValueError("Cached checkpoint requires a native chat template")
         return digest(template)
@@ -32,6 +41,14 @@ def tokenizer_identity(model_path: Path, tokenizer_format: str) -> str:
         if not tekken.is_file() or not (model_path / "params.json").is_file():
             raise ValueError("Mistral-format checkpoint requires tekken.json and params.json")
         return file_digest(tekken)
+    if tokenizer_format == "harmony":
+        if read_json(model_path / "config.json").get("model_type") != "gpt_oss":
+            raise ValueError("Harmony format requires a gpt-oss checkpoint")
+        base = Path(os.environ.get("TIKTOKEN_ENCODINGS_BASE", ""))
+        names = ("cl100k_base.tiktoken", "o200k_base.tiktoken")
+        if not all((base / name).is_file() for name in names):
+            raise ValueError("Harmony format requires staged tiktoken encodings")
+        return digest({name: file_digest(base / name) for name in names})
     raise ValueError("Unsupported tokenizer format")
 
 
@@ -44,6 +61,7 @@ def capture_binding(
     max_output_tokens: int,
     tokenizer_format: str = "hf",
     tensor_parallel_size: int = 1,
+    reasoning_effort: str | None = None,
 ) -> Binding:
     """Bind cached snapshot, source, template, and installed core packages.
 
@@ -71,6 +89,8 @@ def capture_binding(
     packages = ["numpy", "torch", "vllm", "transformers", "tokenizers", "agentdojo"]
     if tokenizer_format == "mistral":
         packages.append("mistral_common")
+    if tokenizer_format == "harmony":
+        packages += ["openai-harmony", "tiktoken"]
     versions = {name: metadata.version(name) for name in packages}
     direct = metadata.distribution("agentdojo").read_text("direct_url.json")
     if (
@@ -101,4 +121,6 @@ def capture_binding(
         record["tokenizer_format"] = tokenizer_format
     if tensor_parallel_size != 1:
         record["tensor_parallel_size"] = tensor_parallel_size
+    if reasoning_effort is not None:
+        record["reasoning_effort"] = reasoning_effort
     return Binding.parse(record, "agentdojo-local")

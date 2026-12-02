@@ -1,1 +1,1 @@
-"""Offline figure and analysis recipes."""
+"""Offline analysis recipes."""

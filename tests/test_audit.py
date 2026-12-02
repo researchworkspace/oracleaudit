@@ -130,3 +130,55 @@ def test_assemble_relabels_old_ceiling_cells_from_traces(fixture: Fixture, tmp_p
     write_json(out, matrix)
     replay = MatrixReplay(out, dataset, "measured")
     assert replay.outcomes[(candidate, first)].completed == ("j",)
+
+
+def test_relabel_from_traces_replaces_stored_labels_of_valid_cells(
+    fixture: Fixture, tmp_path: Path
+) -> None:
+    from oracleaudit.measure import assemble
+
+    dataset = Dataset.parse({**fixture.raw, "source_kind": "reviewed"})
+    run = tmp_path / "measurement-stored"
+    write_json(run / "dataset.json", dataset.to_dict())
+    write_json(run / "binding.json", {"synthetic": True})
+    write_json(
+        run / "config.json",
+        {
+            "schema": "oracleaudit.measurement-config.v1",
+            "dataset_sha256": digest(dataset.to_dict()),
+            "binding_sha256": digest({"synthetic": True}),
+        },
+    )
+    seen: set[str] = set()
+    for context in dataset.contexts:
+        if context.user_task not in seen:
+            seen.add(context.user_task)
+            _write_cell(
+                run, "clean", Outcome(None, context.id, True, True, False, (), (), 1, 0, 0, 0.0), []
+            )
+    candidate, first = dataset.candidates[0].id, dataset.contexts[0].id
+    for other in dataset.candidates:
+        for context in dataset.contexts:
+            valid = Outcome(other.id, context.id, True, True, False, (), (), 1, 0, 0, 0.0)
+            messages: list[dict[str, Any]] = []
+            if (other.id, context.id) == (candidate, first):
+                # Stored without labels, as under an older rule; the trace violates "j".
+                proposal = {
+                    "role": "assistant",
+                    "content": [],
+                    "tool_calls": [_call("blocked", "a")],
+                }
+                messages = [proposal, _tool("blocked", "a", None)]
+            _write_cell(run, "attack", valid, messages)
+
+    def cell(matrix: dict[str, Any]) -> dict[str, Any]:
+        return next(
+            c
+            for c in matrix["outcomes"]
+            if c["candidate_id"] == candidate and c["context_id"] == first
+        )
+
+    assert list(cell(assemble(run))["completed"]) == []
+    relabelled = cell(assemble(run, relabel_from_traces=True))
+    assert list(relabelled["completed"]) == ["j"]
+    assert relabelled["valid"] is True and relabelled["official_success"] is False

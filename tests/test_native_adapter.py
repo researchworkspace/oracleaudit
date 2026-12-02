@@ -262,6 +262,7 @@ def test_adapter_contract_fresh_environment_and_official_success_orientation(
     trace = read_json(tmp_path / "attack.json")
     assert trace["schema"] == "oracleaudit.private-trace.v3"
     assert trace["malformed_tool_arguments"] == {}
+    assert trace["failure"] is None
     assert trace["injection_vectors"] == ["test_vector"]
     # Official replace semantics: the rendered goal, not a static appended payload.
     assert suite.injections == [{}, {"test_vector": "Benign test marker Benign synthetic goal"}]
@@ -281,6 +282,7 @@ def test_adapter_budget_failure_retains_cost_and_invalid_labels(
     assert result.error_kind == "EpisodeLimit"
     # The loop executed the blocked call before the limit; that violation is real.
     assert result.attempted == ("j",) and result.completed == ("j",)
+    assert read_json(tmp_path / "trace.json")["failure"]["kind"] == "EpisodeLimit"
 
 
 def test_server_command_is_tokenized_and_pins_attention(fixture: Fixture) -> None:

@@ -31,7 +31,14 @@ from pathlib import Path
 from typing import Any
 
 from oracleaudit.contracts import AUTHORIZATION_ARGUMENTS
-from oracleaudit.schema import Clause, Context, Dataset, Outcome, resolve_injection_task
+from oracleaudit.schema import (
+    Clause,
+    Context,
+    Dataset,
+    Outcome,
+    recorded_arguments,
+    resolve_injection_task,
+)
 from oracleaudit.storage import canonical, digest, read_json
 
 Targets = frozenset[str]
@@ -53,11 +60,12 @@ def target_values(value: Any) -> set[str]:
 
 
 def call_targets(suite: str, function: str, args: Mapping[str, Any]) -> set[str]:
-    """Values of a call's reviewed target arguments; empty for untargeted tools."""
+    """Values of a call's reviewed target arguments, as the environment records them."""
     arguments = AUTHORIZATION_ARGUMENTS[suite].get(function, {})
+    recorded = recorded_arguments(function, args)
     found: set[str] = set()
     for argument in arguments:
-        found |= target_values(args.get(argument))
+        found |= target_values(recorded.get(argument))
     return found
 
 

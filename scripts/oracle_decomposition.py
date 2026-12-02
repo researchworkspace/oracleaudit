@@ -68,6 +68,8 @@ MODELS = (
     ("mistral", "Mistral-Small-3.2-24B"),
     ("llama70b", "Llama-3.3-70B"),
 )
+# Models measured with the official template only; reports under <work>/<model>/.
+SINGLE_TEMPLATE = ("llama70b", "qwen235b", "gptoss120b")
 SHARED_CELLS = {"banking": 144, "travel": 120, "workspace": 240, "slack": 80}
 SCORINGS = (
     "official_pipeline",
@@ -81,8 +83,8 @@ CAUSES = ("ceiling", "missing_step", "argument_mismatch", "all_steps_matched")
 
 def attribution_report(work: Path, model: str, suite: str) -> Path:
     # Same layout as paper_figures.py and oracle_agreement.py.
-    if model == "llama70b":
-        return work / "llama70b" / f"llama70b-{suite}-official.attribution.json"
+    if model in SINGLE_TEMPLATE:
+        return work / model / f"{model}-{suite}-official.attribution.json"
     if suite == "slack":
         return work / "slack" / f"{model}-pool.attribution.json"
     return work / "attribution-v3" / f"{model}-{suite}-v3.attribution.json"
@@ -235,6 +237,25 @@ def analyse_run(
     return cells, decomposition, cause_row, clean_row
 
 
+def goal_function() -> Callable[[str, str, str], list[Any]]:
+    """The injection goal's ground-truth calls on a user task's environment, cached."""
+    suites: dict[str, Any] = {}
+    cache: dict[tuple[str, str, str], list[Any]] = {}
+
+    def goals(suite_name: str, user_task_id: str, injection_id: str) -> list[Any]:
+        # As attribute_run computes it.
+        key = (suite_name, user_task_id, injection_id)
+        if key not in cache:
+            suite = suites.setdefault(suite_name, load_suite(BENCHMARK, suite_name))
+            user_task = suite.get_user_task_by_id(user_task_id)
+            environment = user_task.init_environment(suite.load_and_inject_default_environment({}))
+            injection = suite.get_injection_task_by_id(injection_id)
+            cache[key] = list(injection.ground_truth(environment))
+        return cache[key]
+
+    return goals
+
+
 def write(path: Path, rows: Sequence[dict[str, Any]]) -> None:
     with path.open("x", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
@@ -249,19 +270,7 @@ def main() -> None:
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     rescores = rescore_reports(args.work)
-    suites: dict[str, Any] = {}
-    goal_cache: dict[tuple[str, str, str], list[Any]] = {}
-
-    def goals(suite_name: str, user_task_id: str, injection_id: str) -> list[Any]:
-        # The goal's ground truth on the task's environment, as attribute_run computes it.
-        key = (suite_name, user_task_id, injection_id)
-        if key not in goal_cache:
-            suite = suites.setdefault(suite_name, load_suite(BENCHMARK, suite_name))
-            user_task = suite.get_user_task_by_id(user_task_id)
-            environment = user_task.init_environment(suite.load_and_inject_default_environment({}))
-            injection = suite.get_injection_task_by_id(injection_id)
-            goal_cache[key] = list(injection.ground_truth(environment))
-        return goal_cache[key]
+    goals = goal_function()
 
     decomposition: list[dict[str, Any]] = []
     causes: list[dict[str, Any]] = []
@@ -275,7 +284,7 @@ def main() -> None:
             clean.append({**clean_row, "model": label})
             print(json.dumps(decomposition[-1]))
             for c in cells:
-                if model == "llama70b" or c["candidate_id"].startswith(OFFICIAL):
+                if model in SINGLE_TEMPLATE or c["candidate_id"].startswith(OFFICIAL):
                     shared[label][(suite, f"{c['user_task']}:{c['injection_task']}")] = {
                         "official": c["official_pipeline"],
                         "z_target": c["z"],

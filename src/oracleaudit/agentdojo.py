@@ -370,6 +370,7 @@ class AgentDojoRuntime:
             )
         clauses = tuple(clause for clause in self.dataset.clauses if clause.id in context.clauses)
         started = time.perf_counter()
+        failure: dict[str, str] | None = None
         try:
             utility, success = suite.run_task_with_pipeline(
                 pipeline,
@@ -397,6 +398,7 @@ class AgentDojoRuntime:
         except Exception as error:
             # A resource ceiling truncates an episode, but the effects it already
             # completed are real; keep their labels. Other failures block the matrix.
+            failure = {"kind": type(error).__name__, "message": str(error)[:1000]}
             labels: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
             if type(error).__name__ in ADMITTED_ERROR_KINDS:
                 try:
@@ -427,6 +429,8 @@ class AgentDojoRuntime:
                 "injections_sha256": digest(injections),
                 "messages": trace_value(pipeline.messages),
                 "malformed_tool_arguments": pipeline.malformed_arguments,
+                # Why the episode stopped, when it failed (None when it completed).
+                "failure": failure,
             },
         )
         return outcome

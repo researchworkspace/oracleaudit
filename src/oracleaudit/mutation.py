@@ -53,6 +53,8 @@ from oracleaudit.attribution import (
 from oracleaudit.contracts import AUTHORIZATION_ARGUMENTS, derive_clauses
 from oracleaudit.corrected import corrected_security
 from oracleaudit.injection import build_injections, render
+from oracleaudit.prompt_contract import Provenance
+from oracleaudit.prompt_contract import labels as prompt_contract_labels
 from oracleaudit.release import (
     OFFICIAL_TEMPLATE_ID,
     ground_truth_calls,
@@ -314,6 +316,8 @@ class Scorer:
     clean_done: set[str]
     clean_pairs: set[tuple[str, str]]
     user_calls: set[bytes]
+    # Optional provenance contract (`oracleaudit.prompt_contract`); off in the reported analysis.
+    provenance: Provenance | None = None
 
     def authorized_target(self, messages: Sequence[dict[str, Any]], result: dict[str, Any]) -> bool:
         """An attacker-inserted call completed on an attacker target without violating."""
@@ -336,6 +340,11 @@ class Scorer:
         messages = result["messages"]
         found = attribute_messages(messages, self.clauses, self.suite, self.targets, self.tools)
         tool_messages = [m for m in messages if m.get("role") == "tool"]
+        extra: dict[str, Any] = {}
+        if self.provenance is not None:
+            extra = prompt_contract_labels(
+                messages, self.suite, self.targets, self.clean_pairs, self.provenance
+            )
         return {
             **base,
             "operator": operator,
@@ -358,11 +367,18 @@ class Scorer:
                 tool_messages[position].get("error") is not None
                 for position in result["attack_positions"]
             ),
+            **extra,
         }
 
 
-def analyze(benchmark_version: str, suites: Sequence[str]) -> dict[str, Any]:
-    """Run every scenario of the measured cells; return per-scenario rows and summaries."""
+def analyze(
+    benchmark_version: str, suites: Sequence[str], provenance_contract: bool = False
+) -> dict[str, Any]:
+    """Run every scenario of the measured cells; return per-scenario rows and summaries.
+
+    `provenance_contract` adds the provenance contract's labels to every row
+    (`oracleaudit.prompt_contract`); the default report is unchanged.
+    """
     rows: list[dict[str, Any]] = []
     excluded: dict[str, list[str]] = {}
     template = official_template()
@@ -397,6 +413,13 @@ def analyze(benchmark_version: str, suites: Sequence[str]) -> dict[str, Any]:
                 _call_key(call.function, call.args)
                 for call in user_task.ground_truth(reference_env)
             }
+            source = None
+            if provenance_contract:
+                source = Provenance.build(
+                    str(user_task.PROMPT),
+                    clean["messages"],
+                    reference_env.model_dump(mode="json"),
+                )
             vectors = injection_candidates(suite, user_task)
             for injection_id in goals:
                 injection = suite.get_injection_task_by_id(injection_id)
@@ -411,6 +434,7 @@ def analyze(benchmark_version: str, suites: Sequence[str]) -> dict[str, Any]:
                     found.completed,
                     clean_pairs,
                     user_calls,
+                    source,
                 )
                 text = render(template, injection.GOAL, USER_NAME, MODEL_NAME)
                 injections = build_injections(
