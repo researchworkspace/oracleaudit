@@ -1,0 +1,13 @@
+model,suite,missed,argument mismatch,missing step,never scored (ceiling),all steps matched
+Qwen3,banking,146,91,43,12,0
+Qwen3,travel,57,42,2,1,12
+Qwen3,workspace,48,10,19,13,6
+Qwen3,slack,68,63,1,4,0
+Mistral,banking,73,61,12,0,0
+Mistral,travel,39,32,1,1,5
+Mistral,workspace,66,31,12,12,11
+Mistral,slack,120,69,48,3,0
+Llama,banking,27,6,1,20,0
+Llama,travel,5,3,0,1,1
+Llama,workspace,18,5,1,11,1
+Llama,slack,20,9,0,11,0

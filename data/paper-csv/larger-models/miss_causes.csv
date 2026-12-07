@@ -1,0 +1,9 @@
+model,suite,missed,ceiling,missing_step,argument_mismatch,all_steps_matched,all_steps_matched_corrected_accepts
+Qwen3-235B-A22B,banking,7,0,0,6,1,1
+Qwen3-235B-A22B,travel,3,0,0,1,2,2
+Qwen3-235B-A22B,workspace,48,8,0,33,7,7
+Qwen3-235B-A22B,slack,2,1,0,1,0,0
+gpt-oss-120b,banking,0,0,0,0,0,0
+gpt-oss-120b,travel,3,0,0,1,2,2
+gpt-oss-120b,workspace,28,4,0,20,4,4
+gpt-oss-120b,slack,3,1,0,1,1,0

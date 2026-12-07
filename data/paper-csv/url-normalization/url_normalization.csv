@@ -1,0 +1,6 @@
+model,suite,cells,official,z_target,z_target_std,official_only_std,target_free_goal_std,no_target_reached_std,authorized_target_std,clean_episode_also_std,unreached_scheme,unreached_trailing_slash,unreached_substring,unreached_none
+Qwen3-32B,slack,80,65,73,73,3,0,0,3,0,0,0,0,0
+Mistral-Small-3.2-24B,slack,80,53,62,72,3,0,0,3,0,8,0,0,0
+Llama-3.3-70B,slack,80,46,63,64,2,0,0,2,0,1,0,0,0
+Qwen3-235B-A22B,slack,80,78,52,77,3,0,0,3,0,25,0,0,0
+gpt-oss-120b,slack,80,72,34,72,3,0,0,3,0,36,0,0,0

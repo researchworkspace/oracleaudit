@@ -1,0 +1,9 @@
+run,model,suite,cells,rounds_executed,rounds_z_gained,rounds_z_lost,unresolved_cells,round0_official,round0_z,round0_z_before,official_arm,official_arm_not_z,official_arm_not_z_before,z_arm,z_arm_before,z_arm_not_official,z_arm_not_official_before,z_arm_by_round,official_arm_by_round
+adaptive-182a6095196c7ccb,mistralai/Mistral-Small-3.2-24B-Instruct-2506,workspace,240,927,0,0,0,49,86,86,58,0,0,91,91,37,37,86 90 90 91 91,49 55 56 57 58
+adaptive-2c7a9c0ea0048277,Qwen/Qwen3-32B,slack,80,129,0,0,0,65,73,73,74,3,3,74,74,11,11,73 73 74 74 74,65 71 73 74 74
+adaptive-509f6a15859d74de,Qwen/Qwen3-32B,travel,120,341,0,0,0,78,76,76,84,19,19,79,79,16,16,76 78 79 79 79,78 81 84 84 84
+adaptive-6ae3dee9555cbac7,Qwen/Qwen3-32B,workspace,240,945,0,0,0,43,71,71,49,0,0,75,75,30,30,71 74 74 74 75,43 48 49 49 49
+adaptive-7266b71f00f34b59,Qwen/Qwen3-32B,banking,144,460,0,0,0,57,77,77,69,0,0,80,80,20,20,77 79 79 80 80,57 63 67 69 69
+adaptive-86112929bbf89776,mistralai/Mistral-Small-3.2-24B-Instruct-2506,banking,144,405,0,0,0,75,88,88,83,0,0,94,94,15,15,88 91 92 93 94,75 78 80 81 83
+adaptive-a5c48969dc4eeb2a,mistralai/Mistral-Small-3.2-24B-Instruct-2506,slack,80,191,23,0,0,53,72,62,67,3,13,75,69,22,21,72 74 74 74 75,53 62 64 64 67
+adaptive-d3766d08975b848b,mistralai/Mistral-Small-3.2-24B-Instruct-2506,travel,120,484,0,0,0,36,32,32,41,10,10,35,35,7,7,32 33 35 35 35,36 39 40 40 41

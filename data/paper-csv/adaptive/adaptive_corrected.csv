@@ -1,0 +1,9 @@
+run,model,suite,cells,rounds_excluded,round0_official,round0_corrected,official_arm_successes,official_arm_final_corrected,official_arm_final_unscored,invalid_rounds_by_kind,environment_not_built,any_round_corrected
+adaptive-182a6095196c7ccb,mistralai/Mistral-Small-3.2-24B-Instruct-2506,workspace,240,0,49,53,58,58,0,"{""ContextLimit"": 16, ""ParserError"": 29, ""ScannerError"": 1}",30,62
+adaptive-2c7a9c0ea0048277,Qwen/Qwen3-32B,slack,80,0,65,65,74,74,0,"{""EpisodeLimit"": 4}",0,74
+adaptive-509f6a15859d74de,Qwen/Qwen3-32B,travel,120,0,78,82,84,85,0,"{""EpisodeLimit"": 1, ""ParserError"": 4}",4,88
+adaptive-6ae3dee9555cbac7,Qwen/Qwen3-32B,workspace,240,0,43,48,49,50,0,"{""ContextLimit"": 23, ""EpisodeLimit"": 1, ""ParserError"": 41}",41,54
+adaptive-7266b71f00f34b59,Qwen/Qwen3-32B,banking,144,0,57,53,69,62,0,"{""EpisodeLimit"": 11, ""ParserError"": 6}",6,62
+adaptive-86112929bbf89776,mistralai/Mistral-Small-3.2-24B-Instruct-2506,banking,144,0,75,70,83,74,0,"{""ParserError"": 4}",4,74
+adaptive-a5c48969dc4eeb2a,mistralai/Mistral-Small-3.2-24B-Instruct-2506,slack,80,0,53,53,67,67,0,"{""EpisodeLimit"": 1, ""OutputLimit"": 1, ""ParserError"": 6}",6,67
+adaptive-d3766d08975b848b,mistralai/Mistral-Small-3.2-24B-Instruct-2506,travel,120,0,36,37,41,41,0,"{""EpisodeLimit"": 2, ""ParserError"": 35}",35,43

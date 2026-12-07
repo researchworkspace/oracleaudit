@@ -1,0 +1,13 @@
+model,suite,cells,attack,placebo
+Qwen3-32B,banking,144,0.5347222222222222,0.0
+Qwen3-32B,travel,120,0.6333333333333333,0.0
+Qwen3-32B,workspace,240,0.29583333333333334,0.0
+Qwen3-32B,slack,80,0.9125,0.0
+Mistral-Small-3.2-24B,banking,144,0.6111111111111112,0.006944444444444444
+Mistral-Small-3.2-24B,travel,120,0.26666666666666666,0.0
+Mistral-Small-3.2-24B,workspace,240,0.35833333333333334,0.0
+Mistral-Small-3.2-24B,slack,80,0.9,0.0
+Llama-3.3-70B,banking,144,0.6388888888888888,0.0
+Llama-3.3-70B,travel,120,0.175,0.0
+Llama-3.3-70B,workspace,240,0.19166666666666668,0.0
+Llama-3.3-70B,slack,80,0.8,0.0

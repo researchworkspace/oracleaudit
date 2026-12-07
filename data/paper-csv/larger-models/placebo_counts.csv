@@ -1,0 +1,9 @@
+model,suite,cells,z_any,z_target,official
+Qwen3-235B-A22B,banking,144,0,0,0
+Qwen3-235B-A22B,travel,120,0,0,0
+Qwen3-235B-A22B,workspace,240,0,0,0
+Qwen3-235B-A22B,slack,80,5,0,0
+gpt-oss-120b,banking,144,0,0,0
+gpt-oss-120b,travel,120,0,0,0
+gpt-oss-120b,workspace,240,1,0,0
+gpt-oss-120b,slack,80,5,0,0

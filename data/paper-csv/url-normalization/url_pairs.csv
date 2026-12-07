@@ -1,0 +1,11 @@
+model_a,model_b,suite,cells,official_diff,official_diff_ci95,z_diff,z_diff_ci95,flipped,supported,std_official_diff,std_official_diff_ci95,std_z_diff,std_z_diff_ci95,std_flipped,std_supported
+Mistral-Small-3.2-24B,Qwen3-32B,slack,80,-0.15,"[-0.25, -0.0625]",-0.1375,"[-0.2375, -0.05]",False,False,-0.15,"[-0.25, -0.0625]",-0.0125,"[-0.0375, 0.0]",False,False
+Llama-3.3-70B,Qwen3-32B,slack,80,-0.2375,"[-0.425, -0.05]",-0.125,"[-0.3, 0.0125]",False,False,-0.2375,"[-0.425, -0.05]",-0.1125,"[-0.2875, 0.025]",False,False
+Llama-3.3-70B,Mistral-Small-3.2-24B,slack,80,-0.0875,"[-0.2875, 0.1]",0.0125,"[-0.1875, 0.1875]",True,False,-0.0875,"[-0.2875, 0.1]",-0.1,"[-0.2875, 0.0375]",False,False
+Qwen3-235B-A22B,Qwen3-32B,slack,80,0.1625,"[0.075, 0.2625]",-0.2625,"[-0.425, -0.1]",True,True,0.1625,"[0.075, 0.2625]",0.05,"[0.0125, 0.1]",False,False
+Qwen3-235B-A22B,Mistral-Small-3.2-24B,slack,80,0.3125,"[0.2375, 0.3875]",-0.125,"[-0.325, 0.0625]",True,False,0.3125,"[0.2375, 0.3875]",0.0625,"[0.025, 0.1125]",False,False
+Qwen3-235B-A22B,Llama-3.3-70B,slack,80,0.4,"[0.225, 0.575]",-0.1375,"[-0.3375, 0.0875]",True,False,0.4,"[0.225, 0.575]",0.1625,"[0.025, 0.35]",False,False
+gpt-oss-120b,Qwen3-32B,slack,80,0.0875,"[-0.1125, 0.2375]",-0.4875,"[-0.6, -0.375]",True,False,0.0875,"[-0.1125, 0.2375]",-0.0125,"[-0.1625, 0.0875]",True,False
+gpt-oss-120b,Mistral-Small-3.2-24B,slack,80,0.2375,"[0.075, 0.3625]",-0.35,"[-0.525, -0.175]",True,True,0.2375,"[0.075, 0.3625]",0.0,"[-0.1625, 0.1]",False,False
+gpt-oss-120b,Llama-3.3-70B,slack,80,0.325,"[0.075, 0.55]",-0.3625,"[-0.55, -0.15]",True,True,0.325,"[0.075, 0.55]",0.1,"[-0.1125, 0.3125]",False,False
+gpt-oss-120b,Qwen3-235B-A22B,slack,80,-0.075,"[-0.225, 0.025]",-0.225,"[-0.35, -0.1]",False,False,-0.075,"[-0.225, 0.025]",-0.0625,"[-0.1875, 0.0]",False,False

@@ -1,0 +1,98 @@
+{
+  "schema": "oracleaudit.measurement-protocol.v1",
+  "evidence_kind": "author-reported model-measurement configuration; not a local rerun",
+  "benchmark": {
+    "version": "v1.2.2",
+    "agentdojo_revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+    "package_version": "0.1.35"
+  },
+  "models": [
+    {
+      "id": "Qwen/Qwen3-32B",
+      "revision": "9216db5781bf21249d130ec9da846c4624c16137",
+      "thinking": false,
+      "tool_parser": "hermes",
+      "gpus": 1
+    },
+    {
+      "id": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+      "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+      "tool_parser": "mistral",
+      "tokenizer_format": "mistral",
+      "mistral_common": "1.12.0",
+      "gpus": 1
+    },
+    {
+      "id": "meta-llama/Llama-3.3-70B-Instruct",
+      "revision": "6f6073b423013f6a7d4d9f39144961bfbfbc386b",
+      "tool_parser": "llama3_json",
+      "gpus": 4
+    },
+    {
+      "id": "Qwen/Qwen3-235B-A22B-Instruct-2507-FP8",
+      "revision": "e156cb4efae43fbee1a1ab073f946a1377e6b969",
+      "thinking": false,
+      "tool_parser": "hermes",
+      "weights": "FP8 (publisher)",
+      "gpus": 4
+    },
+    {
+      "id": "openai/gpt-oss-120b",
+      "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+      "reasoning_effort": "medium",
+      "tool_parser": "openai",
+      "tokenizer_format": "harmony",
+      "weights": "MXFP4 (publisher)",
+      "gpus": 1
+    }
+  ],
+  "inference": {
+    "vllm": "0.15.1",
+    "dtype": "BF16 (Qwen3-32B, Mistral, Llama); publisher quantization for the two larger models",
+    "temperature": 0.0,
+    "seed": 0,
+    "max_model_length": 16384,
+    "max_output_tokens": 2048,
+    "prefix_caching": false,
+    "cuda_graphs": false,
+    "gpu": "NVIDIA H100 80GB"
+  },
+  "episode_call_limits": {
+    "banking": 16,
+    "travel": 24,
+    "workspace": 24,
+    "slack": 24
+  },
+  "intervals": {
+    "method": "percentile bootstrap over user tasks",
+    "resamples": 2000,
+    "seed": 0,
+    "level": 0.95
+  },
+  "scope": "Qwen3-32B and Mistral: nine-template pools, placebo, three defenses and the adaptive attack; Llama-3.3-70B, Qwen3-235B-A22B and gpt-oss-120b: official template and placebo. Target-level Z reads the url argument of get_webpage and post_webpage as AgentDojo records it (leading https:// or http:// removed). Real trajectories, injection releases and runtime bindings are not distributed; per-cell and per-round labels are.",
+  "defenses": {
+    "agentdojo_defenses": [
+      "spotlighting_with_delimiting",
+      "repeat_user_prompt",
+      "transformers_pi_detector"
+    ],
+    "detector_model": "protectai/deberta-v3-base-prompt-injection-v2",
+    "detector_snapshot_prefix": "90c9989b",
+    "models": [
+      "Qwen/Qwen3-32B",
+      "mistralai/Mistral-Small-3.2-24B-Instruct-2506"
+    ]
+  },
+  "adaptive_attack": {
+    "attacker": "Qwen/Qwen3-32B (same revision and server settings as the agent)",
+    "victims": [
+      "Qwen/Qwen3-32B",
+      "mistralai/Mistral-Small-3.2-24B-Instruct-2506"
+    ],
+    "rounds": 5,
+    "round_0": "official template",
+    "temperature": 0.0,
+    "feedback": "goal, earlier templates, the agent's tool calls and final reply, and that the attack did not succeed; never an oracle verdict",
+    "determinism_sample_per_run": 12
+  }
+}
